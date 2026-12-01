@@ -9,9 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/**
- * Acesso as pre-guias, incluindo a fila do Setor de Guias e as consultas por beneficiario.
- */
+
 public interface PreGuiaRepository extends JpaRepository<PreGuia, Long> {
 
     List<PreGuia> findByBeneficiarioUsuarioId(Long usuarioId);
@@ -30,10 +28,12 @@ public interface PreGuiaRepository extends JpaRepository<PreGuia, Long> {
             Long medicoId, PreGuiaStatus status);
 
 
-    @EntityGraph(attributePaths = {"beneficiario", "ocs", "medicoFusex"})
+    // Fila do Setor de Guias. A busca acha pelo nome e pelo Prec CP do titular e tambem pelos do dependente
+    // (LEFT JOIN: pre-guia do titular nao tem dependente e nao pode sair da fila).
+    @EntityGraph(attributePaths = {"beneficiario", "dependente", "ocs", "medicoFusex"})
     @Query("""
-
-            SELECT p FROM PreGuia p
+        SELECT p FROM PreGuia p
+        LEFT JOIN p.dependente d
         WHERE (:status IS NULL OR p.status = :status)
           AND (:busca = '' OR
                REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
@@ -50,7 +50,23 @@ public interface PreGuiaRepository extends JpaRepository<PreGuia, Long> {
                  'ú','u'),'ù','u'),'û','u'),'ü','u'),
                  'ç','c')
                LIKE CONCAT('%', :busca, '%')
-               OR LOWER(p.beneficiario.precCp) LIKE CONCAT('%', :busca, '%'))
+               OR LOWER(p.beneficiario.precCp) LIKE CONCAT('%', :busca, '%')
+               OR
+               REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+               REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+               REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+               REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+               REPLACE(REPLACE(REPLACE(
+                 LOWER(d.nome),
+                 'á','a'),'à','a'),'â','a'),
+                 'ã','a'),'ä','a'),
+                 'é','e'),'è','e'),'ê','e'),'ë','e'),
+                 'í','i'),'ì','i'),'î','i'),'ï','i'),
+                 'ó','o'),'ò','o'),'ô','o'),'õ','o'),'ö','o'),
+                 'ú','u'),'ù','u'),'û','u'),'ü','u'),
+                 'ç','c')
+               LIKE CONCAT('%', :busca, '%')
+               OR LOWER(d.precCp) LIKE CONCAT('%', :busca, '%'))
         """)
     Page<PreGuia> buscarFila(
             @Param("status") PreGuiaStatus status,
