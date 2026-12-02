@@ -33,15 +33,19 @@ public interface GuiaRepository extends JpaRepository<Guia, Long> {
     /** Guia enviada a uma OCS, buscada por id. Vazio se a guia nao for dessa OCS ou nao foi enviada (T19-BE2). */
     Optional<Guia> findByIdGuiaAndPreGuiaOcsIdOcsAndDataEnvioIsNotNull(Long idGuia, Long idOcs);
 
+    // Recepcao (T6-BE1): o nome e o Prec CP achados podem ser os do titular ou os do dependente (LEFT JOIN: Guia de titular nao tem dependente)
     @Query("""
             select g from Guia g
             join fetch g.preGuia pg
             join fetch pg.beneficiario b
+            left join fetch pg.dependente d
             join fetch pg.ocs
             where pg.status = :status
               and (lower(b.nome) like lower(concat('%', :termo, '%'))
+                   or lower(d.nome) like lower(concat('%', :termo, '%'))
                    or g.numero like concat('%', :termo, '%')
-                   or (:precCp is not null and b.precCp like concat('%', :precCp, '%')))
+                   or (:precCp is not null and b.precCp like concat('%', :precCp, '%'))
+                   or (:precCp is not null and d.precCp like concat('%', :precCp, '%')))
             order by g.dataInsercao asc, g.idGuia asc
             """)
     List<Guia> buscarConcluidasParaRecepcao(@Param("status") PreGuiaStatus status,
