@@ -2,6 +2,7 @@ package fatec.fusex.nexus.setorGuias;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Period;
 import java.util.List;
 import java.util.Locale;
 
@@ -19,6 +20,7 @@ import fatec.fusex.nexus.common.auth.UsuarioLogado;
 import fatec.fusex.nexus.common.exception.RecursoNaoEncontradoException;
 import fatec.fusex.nexus.common.exception.RegraDeNegocioException;
 import fatec.fusex.nexus.common.storage.ArmazenamentoArquivo;
+import fatec.fusex.nexus.dependente.Dependente;
 import fatec.fusex.nexus.guia.GuiaRepository;
 import fatec.fusex.nexus.guiaRascunho.GuiaRascunhoProcedimentoRepository;
 import fatec.fusex.nexus.guiaRascunho.GuiaRascunhoRepository;
@@ -118,6 +120,9 @@ public class SetorGuiasService {
                         beneficiario.getPrecCp(),
                         FaixaEtaria.de(beneficiario.idadeEm(Beneficiario.hoje())).getRotulo());
 
+        // Paciente dependente: dados proprios do dependente (o beneficiario acima continua sendo o titular)
+        DetalhePreGuiaResponse.DependenteDto dependenteDto = dependenteDe(preGuia.getDependente());
+
         List<DetalhePreGuiaResponse.ProcedimentoDto> procedimentos =
                 preGuiaProcedimentoRepository.buscarPorPreGuia(idPreGuia).stream()
                         .map(PreGuiaProcedimento::getProcedimentoExame)
@@ -153,12 +158,28 @@ public class SetorGuiasService {
                 preGuia.getStatus().name(),
                 origemMedico ? "MEDICO" : "BENEFICIARIO",
                 beneficiarioDto,
+                dependenteDto,
                 preGuia.getOcs().getNome(),
                 procedimentos,
                 medicoCriador,
                 encaminhamento,
                 rascunho,
                 guiaConcluida);
+    }
+
+    /** Dados do dependente para o detalhe; nulo quando o paciente da pre-guia e o proprio titular. */
+    private static DetalhePreGuiaResponse.DependenteDto dependenteDe(Dependente dependente) {
+        if (dependente == null) {
+            return null;
+        }
+        int idade = Period.between(dependente.getDataNascimento(), Beneficiario.hoje()).getYears();
+        return new DetalhePreGuiaResponse.DependenteDto(
+                dependente.getNome(),
+                dependente.getCpf(),
+                dependente.getPrecCp(),
+                FaixaEtaria.de(idade).getRotulo(),
+                dependente.getVinculo(),
+                dependente.getTipo().name());
     }
 
     // T22-BE1: exames do rascunho na ordem gravada (vazia para rascunho anterior a esta task)
